@@ -1936,7 +1936,7 @@ export function mountUI(
           ['long', '长期'],
         ],
         state?.settings.pace ?? 'standard',
-      )}</select><small>每期从起点走到终点的目标时间：快速约 2–3 个月、标准约 3–6 个月、长期约 6–9 个月；新国策工期为 7–35 天（一至五周）。只影响新生成与下一期，不改写既有工期。</small></label><label class="check wide"><input data-config="newsPrompt" type="checkbox" ${checked(draft.newsPrompt)}>正文提示加入近期国际大事<small>最多 5 则，附在国策资料后，让正文以公告、传闻或对话自然带出。</small></label><label class="field wide">国策资料提供给正文的方式<select data-config="promptMode"><option value="worldbook" ${draft.promptMode === 'worldbook' ? 'selected' : ''}>世界书条目（预设）</option><option value="inject" ${draft.promptMode === 'inject' ? 'selected' : ''}>直接注入</option></select><small>在当前角色的主世界书建立「国策档案-」条目，以 EJS 读取当前楼层资料。未设置角色主世界书或缺少提示词模板扩展时暂用直接注入，不会自动新建世界书。</small></label><label class="field wide">各国详情条目<select data-config="countryEntries"><option value="constant" ${draft.countryEntries === 'constant' ? 'selected' : ''}>蓝灯：每次都送出（预设）</option><option value="keyword" ${draft.countryEntries === 'keyword' ? 'selected' : ''}>绿灯：提到国名或关键字才送出</option></select><small>蓝灯让正文每次都看得到各国近况；绿灯较省篇幅。只影响正文看到什么，不影响国策推进。</small></label><label class="check wide"><input data-config="runLog" type="checkbox" ${checked(draft.runLog)}>保留执行记录<small>在「任务」窗口查看最近 20 次请求的提示词与回应，只存在此页记忆体，调试后建议关闭。</small></label><label class="check wide"><input data-orb type="checkbox" ${checked(!orbOff || !wandEntry)} ${wandEntry ? '' : 'disabled'}>显示悬浮球<small>${wandEntry ? '关闭后从输入框左侧的魔棒选单开启国策档案。' : '此页面没有酒馆魔棒选单，悬浮球保持显示。'}</small></label></div></div>
+      )}</select><small>每期从起点走到终点的目标时间：快速约 2–3 个月、标准约 3–6 个月、长期约 6–9 个月；新国策工期为 7–35 天（一至五周）。只影响新生成与下一期，不改写既有工期。</small></label><label class="check wide"><input data-config="newsPrompt" type="checkbox" ${checked(draft.newsPrompt)}>正文提示加入近期国际大事<small>最多 5 则，附在国策资料后，让正文以公告、传闻或对话自然带出。</small></label><label class="field wide">国策资料提供给正文的方式<select data-config="promptMode"><option value="worldbook" ${draft.promptMode === 'worldbook' ? 'selected' : ''}>世界书条目（预设）</option><option value="inject" ${draft.promptMode === 'inject' ? 'selected' : ''}>直接注入</option></select><small>在当前角色的主世界书建立「国策档案-」条目，以 EJS 读取当前楼层资料。未设置角色主世界书或缺少提示词模板扩展时暂用直接注入，不会自动新建世界书。</small></label><label class="field wide">各国详情条目<select data-config="countryEntries"><option value="constant" ${draft.countryEntries === 'constant' ? 'selected' : ''}>蓝灯：每次都送出（预设）</option><option value="keyword" ${draft.countryEntries === 'keyword' ? 'selected' : ''}>绿灯：提到国名或关键字才送出</option></select><small>蓝灯让正文每次都看得到各国近况；绿灯较省篇幅。只影响正文看到什么，不影响国策推进。</small></label><label class="check wide"><input data-config="runLog" type="checkbox" ${checked(draft.runLog)}>保留执行记录<small>在「任务」窗口查看最近 20 次请求的提示词与回应，只存在此页记忆体，调试后建议关闭。</small></label><label class="check wide"><input data-config="retentionEnabled" type="checkbox" ${checked(draft.retention.enabled)}>自动清理旧楼层的国策存档<small>每则新回复后，只保留最近几楼的国策存档，其他变量不动。更早楼层的快讯卡会隐藏；删楼回退或从更早的楼层开分支时，国策会从头开始。</small></label><label class="field">保留最近楼层数<input data-config="retentionFloors" type="number" min="1" step="1" value="${draft.retention.floors}"><small>每楼的国策存档约数百 KB。</small></label><label class="check wide"><input data-orb type="checkbox" ${checked(!orbOff || !wandEntry)} ${wandEntry ? '' : 'disabled'}>显示悬浮球<small>${wandEntry ? '关闭后从输入框左侧的魔棒选单开启国策档案。' : '此页面没有酒馆魔棒选单，悬浮球保持显示。'}</small></label></div></div>
       <div class="settings-section" ${settingsTab !== 'apis' ? 'hidden' : ''}><div id="api-panel"></div></div>
       <div class="settings-section" ${settingsTab !== 'jobs' ? 'hidden' : ''}><div id="task-panel"></div></div>
       <div class="settings-section" ${settingsTab !== 'sources' ? 'hidden' : ''}><div id="source-panel"></div></div>`,
@@ -2010,6 +2010,15 @@ export function mountUI(
       backdrop.querySelector<HTMLInputElement>('[data-config="runLog"]')?.checked ?? draft.runLog;
     draft.newsPrompt =
       backdrop.querySelector<HTMLInputElement>('[data-config="newsPrompt"]')?.checked ?? draft.newsPrompt;
+    draft.retention = {
+      enabled:
+        backdrop.querySelector<HTMLInputElement>('[data-config="retentionEnabled"]')?.checked ??
+        draft.retention.enabled,
+      floors: Number(
+        backdrop.querySelector<HTMLInputElement>('[data-config="retentionFloors"]')?.value ??
+          draft.retention.floors,
+      ),
+    };
     const countryEntries = backdrop.querySelector<HTMLSelectElement>('[data-config="countryEntries"]')?.value;
     if (countryEntries === 'constant' || countryEntries === 'keyword') {
       draft.countryEntries = countryEntries;

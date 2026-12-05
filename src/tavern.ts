@@ -65,6 +65,9 @@ type ChatCompletionService = {
 };
 export type TavernContext = {
   chatId?: string;
+  /** The live chat array; `variables` holds one variable object per swipe. */
+  chat?: { variables?: unknown }[];
+  saveChat?: () => Promise<unknown>;
   ChatCompletionService?: ChatCompletionService;
   extensionSettings?: Record<string, unknown>;
   saveSettingsDebounced?: () => unknown;
@@ -271,6 +274,7 @@ export class TavernPlatform implements Platform {
       this.generating = false;
       this.pending = null;
     });
+    listen(api.tavern_events.MESSAGE_RECEIVED, () => this.pruneOldSaves());
     listen(api.tavern_events.MESSAGE_RECEIVED, (_id: number, type: string) => {
       if (['quiet', 'impersonate', 'extension'].includes(type)) {
         return;
@@ -810,6 +814,37 @@ export class TavernPlatform implements Platform {
     return parsed.success
       ? { state: parsed.data, events: floorNews(parsed.data, messageId, seen ?? undefined) }
       : null;
+  }
+  /**
+   * Remove `国策` from every swipe of the floors before the newest `retention.floors` ones.
+   * Other variables stay. The newest floor always keeps its save, so the next floor still inherits it.
+   */
+  private pruneOldSaves(): void {
+    try {
+      const retention = (this.config ?? this.loadConfig()).retention;
+      const context = this.context();
+      const chat = context?.chat;
+      if (this.disposed || !retention.enabled || !Array.isArray(chat) || !context?.saveChat) {
+        return;
+      }
+      let pruned = 0;
+      for (const message of chat.slice(0, Math.max(0, chat.length - retention.floors))) {
+        const swipes = message?.variables;
+        for (const variables of Array.isArray(swipes) ? swipes : []) {
+          if (variables && typeof variables === 'object' && '国策' in variables) {
+            delete (variables as Record<string, unknown>).国策;
+            pruned++;
+          }
+        }
+      }
+      if (pruned) {
+        Promise.resolve(context.saveChat()).catch((error) =>
+          console.warn('[国策档案] 清理旧楼层国策后保存聊天失败：', error),
+        );
+      }
+    } catch (error) {
+      console.warn('[国策档案] 无法清理旧楼层国策：', error);
+    }
   }
   /** The newest AI floor of this chat that carries a national save. */
   private newestSave(): { messageId: number; data: MvuData; saved: unknown } | null {

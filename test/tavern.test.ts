@@ -596,6 +596,70 @@ test('国策写入楼层最外层，保留完整 stat_data、初始化资料与�
     env.platform.dispose();
   }
 });
+function oldFloors(count: number) {
+  return Array.from({ length: count }, (_, index) => ({
+    variables: [
+      { stat_data: { index }, addon_data: { 世界: index }, 国策: { version: 1, index } },
+      ...(index === 1 ? [{ stat_data: { index }, 国策: { version: 1, swipe: 1 } }] : []),
+    ],
+  }));
+}
+
+test('新回复后只保留最近 20 楼的国策，各 Swipe 都清除，其他变量不动', async () => {
+  const env = environment();
+  try {
+    const chat: { variables?: unknown }[] = [...oldFloors(25), {}, { variables: 'not swipes' }];
+    let saves = 0;
+    Object.assign(env.api.SillyTavern, { chat, saveChat: async () => void saves++ });
+    env.emit('received', 26, 'normal');
+    const floors = chat.map((message) => message.variables as Record<string, unknown>[]);
+    for (const [index, swipes] of floors.slice(0, 7).entries()) {
+      for (const variables of swipes) {
+        assert.equal('国策' in variables, false, `第 ${index} 楼仍有国策`);
+        assert.deepEqual(variables.stat_data, { index });
+      }
+      assert.deepEqual(swipes[0].addon_data, { 世界: index });
+    }
+    assert.equal(floors[1].length, 2);
+    for (const swipes of floors.slice(7, 25)) {
+      assert.ok('国策' in swipes[0]);
+    }
+    assert.equal(saves, 1);
+    // Nothing left to remove: the chat is not saved again.
+    env.emit('received', 26, 'normal');
+    assert.equal(saves, 1);
+  } finally {
+    env.platform.dispose();
+  }
+});
+
+test('关闭旧楼层清理时不改动聊天，楼层数照设定保留', async () => {
+  const env = environment();
+  try {
+    const chat = oldFloors(10);
+    let saves = 0;
+    Object.assign(env.api.SillyTavern, { chat, saveChat: async () => void saves++ });
+    const config = defaultConfig();
+    config.retention = { enabled: false, floors: 3 };
+    env.platform.saveConfig(config);
+    env.emit('received', 9, 'normal');
+    assert.ok(chat.every((message) => message.variables.every((variables) => '国策' in variables)));
+    assert.equal(saves, 0);
+    config.retention.enabled = true;
+    env.platform.saveConfig(config);
+    env.emit('received', 9, 'normal');
+    assert.deepEqual(
+      chat.map((message) => '国策' in message.variables[0]),
+      [false, false, false, false, false, false, false, true, true, true],
+    );
+    assert.equal(saves, 1);
+    assert.equal(ConfigSchema.parse({ ...defaultConfig(), retention: undefined }).retention.floors, 20);
+    assert.throws(() => ConfigSchema.parse({ ...defaultConfig(), retention: { enabled: true, floors: 0 } }));
+  } finally {
+    env.platform.dispose();
+  }
+});
+
 for (const change of ['generation-start', 'swipe', 'chat', 'deleted'] as const) {
   test(`生命周期事件 ${change} 取消旧任务，迟到结果不回写`, async () => {
     const env = environment();

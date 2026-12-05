@@ -850,6 +850,16 @@ export const ConfigSchema = z.object({
   /** Add the recent-news digest to the story prompt. */
   newsPrompt: z.boolean().default(true),
   /**
+   * Keep `国策` only on the newest floors; older floors lose it in every swipe (Workflow Assistant style).
+   * MVU's own cleanup removes only its own keys, so without this every floor keeps a full copy.
+   */
+  retention: z
+    .object({
+      enabled: z.boolean().default(true),
+      floors: z.number().int().min(1).default(20),
+    })
+    .default({ enabled: true, floors: 20 }),
+  /**
    * How the story model receives the country data: character primary worldbook entries that read the floor's
    * `国策.prompt` through ST-Prompt-Template (Workflow Assistant / addon-mvu style), or one injected
    * message. Without ST-Prompt-Template the worldbook mode falls back to injection.
