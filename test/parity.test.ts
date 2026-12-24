@@ -380,6 +380,36 @@ test('酒馆平台把金钥存入扩充设定，不留在 localStorage；旧版 
   }
 });
 
+test('localStorage 额度已满时，设定照常存入酒馆并移除过期备份；没有酒馆设定时明确报错', () => {
+  const full = (storage: Map<string, string>) => {
+    storage.set = () => {
+      throw new DOMException('exceeded the quota', 'QuotaExceededError');
+    };
+    return storage;
+  };
+  const key = 'national-focus-skeleton.config.v1';
+  const settings: Record<string, unknown> = {};
+  const shared = tavern(settings, full(new Map([[key, JSON.stringify(defaultConfig())]])));
+  try {
+    const config = defaultConfig();
+    config.runLog = true;
+    shared.platform.saveConfig(config);
+    assert.equal(shared.platform.loadConfig().runLog, true);
+    assert.equal(shared.storage.has(key), false);
+  } finally {
+    shared.platform.dispose();
+  }
+  const old = JSON.stringify(defaultConfig());
+  const local = tavern(undefined, full(new Map([[key, old]])));
+  try {
+    assert.throws(() => local.platform.saveConfig(defaultConfig()), /设置未保存/);
+    // The only copy must survive a failed save.
+    assert.equal(local.storage.get(key), old);
+  } finally {
+    local.platform.dispose();
+  }
+});
+
 test('Chat Completion 失败时，基本参数回退 generateRaw，进阶参数明确报错；推理内容分开保存', async () => {
   const env = tavern({});
   const messages: PromptMessage[] = [

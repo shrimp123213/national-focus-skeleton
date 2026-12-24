@@ -1060,7 +1060,14 @@ export class TavernPlatform implements Platform {
     this.config = config;
     if (!this.secrets.durable) {
       // No Tavern settings store: keep the v0.2 behaviour rather than lose credentials on reload.
-      this.storage.setItem(storageKey, JSON.stringify(config));
+      try {
+        this.storage.setItem(storageKey, JSON.stringify(config));
+      } catch (error) {
+        throw new Error(
+          '浏览器存储空间已满或不可用，设置未保存。请删除不用的任务预设，或清理此酒馆网址的其他本地数据后重试。',
+          { cause: error },
+        );
+      }
       return;
     }
     this.secrets.save(extractSecrets(config));
@@ -1068,7 +1075,13 @@ export class TavernPlatform implements Platform {
   }
   private writeConfig(text: string): void {
     this.secrets.saveConfig(text);
-    this.storage.setItem(storageKey, text);
+    try {
+      this.storage.setItem(storageKey, text);
+    } catch (error) {
+      // Tavern settings already hold this save. Drop the local copy, which is now out of date.
+      this.storage.removeItem(storageKey);
+      console.warn('[国策档案] 浏览器存储空间已满或不可用，设置只保存在酒馆设置：', error);
+    }
   }
   /** Where API credentials are kept, for the settings notice. */
   secretLocation(): string {
